@@ -343,10 +343,25 @@ with tab7:
         st.plotly_chart(f7, width="stretch")
         cols = ["idx", "influence", "switch_rate", "shock_frac", "shock_dir",
                 "pre_abs_offset", "post_max_abs", "recovery_h", "crossings"]
-        st.dataframe(sdf[cols].sort_values(["shock_frac", "recovery_h"]),
+        # recovery_h in stored summaries was measured at impact (bug); recompute
+        # from history: hours after the excursion peak until |offset| <= 1.2 x pre
+        def fix_recovery(r):
+            if r["source"] != "exp_d":
+                return r["recovery_h"]
+            off = np.abs(load_history(r["file"]).astype(np.float64))
+            t_half = YEARS * HPY // 2
+            pre = off[max(0, t_half - 168):t_half].mean()
+            post = off[t_half:t_half + 4320]
+            pk = int(np.argmax(post))
+            rec = post[pk:] <= max(pre * 1.2, 5.0)
+            return int(np.argmax(rec)) + pk if rec.any() else -1
+        show_df = sdf.copy()
+        show_df["recovery_h"] = show_df.apply(fix_recovery, axis=1)
+        st.dataframe(show_df[cols].sort_values(["shock_frac", "recovery_h"]),
                      width="stretch", height=400)
-        st.caption("recovery_h = hours until |offset| is back within 20% of the "
-                   "pre-shock level (-1 = never within the 6-month window).")
+        st.caption("recovery_h = hours after the post-shock excursion peak until "
+                   "|offset| is back within 20% of pre-shock level (-1 = never in "
+                   "the 6-month window). Recomputed from stored histories.")
 
 st.subheader("All runs (filtered)")
 show = fdf.drop(columns=["file"]) if "file" in fdf.columns else fdf

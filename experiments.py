@@ -108,12 +108,14 @@ def simulate(job, out_dir, shock=None):
 
 
 def shock_metrics(hist, t_half, shock, flipped):
-    off = hist.astype(np.float64)
-    pre = np.abs(off[max(0, t_half - 168):t_half]).mean()  # avg |offset|, week before
-    post = off[t_half:t_half + 4320]                       # 6 months after shock
-    post_max = np.abs(post).max()
-    rec = np.abs(post) <= max(pre * 1.2, 5.0)              # back near pre-shock level
-    recovery_h = int(np.argmax(rec)) if rec.any() else -1
+    off = np.abs(hist.astype(np.float64))
+    pre = off[max(0, t_half - 168):t_half].mean()      # avg |offset|, week before
+    post = off[t_half:t_half + 4320]                   # 6 months after shock
+    post_max = float(post.max())
+    peak_i = int(np.argmax(post))                      # recovery counted after the
+    after_peak = post[peak_i:]                         # excursion, not at impact
+    rec = after_peak <= max(pre * 1.2, 5.0)
+    recovery_h = int(np.argmax(rec)) + peak_i if rec.any() else -1
     return {
         "shock_frac": shock["frac"], "shock_dir": shock["dir"], "shock_flipped": flipped,
         "pre_abs_offset": round(pre, 2), "post_max_abs": round(post_max, 2),
