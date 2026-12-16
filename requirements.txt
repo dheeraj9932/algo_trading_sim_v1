@@ -1,0 +1,6 @@
+streamlit
+numpy
+pillow
+pygame-ce
+# Optional GPU backend (NVIDIA GPU + CUDA required): pip install cupy-cuda12x
+# tug.py auto-detects cupy and falls back to numpy without it.
